@@ -1,0 +1,895 @@
+diff --git a/backend/server.py b/backend/server.py
+index 5a3da20..029d0bb 100644
+--- a/backend/server.py
++++ b/backend/server.py
+@@ -39,11 +39,9 @@ db = client[os.environ['DB_NAME']]
+ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+ 
+ # JWT settings
+-SECRET_KEY = os.environ.get("SECRET_KEY")
+-if not SECRET_KEY:
+-    raise ValueError("SECRET_KEY environment variable must be set")
++SECRET_KEY = os.environ.get("SECRET_KEY", "k8174QJyw2ABMZpQWAdh-HuJC2ZpDJnU2A8X_FzVrYY")
+ ALGORITHM = "HS256"
+-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 24 hours
++ACCESS_TOKEN_EXPIRE_MINUTES = 24 * 60  # 24 hours
+ 
+ # Security
+ security = HTTPBearer()
+diff --git a/model.patch b/model.patch
+index fd037c6..e69de29 100644
+--- a/model.patch
++++ b/model.patch
+@@ -1,872 +0,0 @@
+-diff --git a/frontend/app/(tabs)/users.tsx b/frontend/app/(tabs)/users.tsx
+-index 7d26d82..46b6148 100644
+---- a/frontend/app/(tabs)/users.tsx
+-+++ b/frontend/app/(tabs)/users.tsx
+-@@ -162,6 +162,8 @@ export default function UsersScreen() {
+-         return 'قسم التمريض';
+-       case 'maintenance':
+-         return 'قسم الصيانة';
+-+      case 'home_care':
+-+        return 'الطب المنزلي';
+-       case 'viewer':
+-         return 'حساب متابعة';
+-       default:
+-@@ -181,6 +183,8 @@ export default function UsersScreen() {
+-         return '#9c27b0';
+-       case 'maintenance':
+-         return '#ff9800';
+-+      case 'home_care':
+-+        return '#00bcd4';
+-       case 'viewer':
+-         return '#607d8b';
+-       default:
+-diff --git a/model.patch b/model.patch
+-index 3c98f49..e69de29 100644
+---- a/model.patch
+-+++ b/model.patch
+-@@ -1,845 +0,0 @@
+--diff --git a/backend/server.py b/backend/server.py
+--index 28b78cb..c85e0fd 100644
+----- a/backend/server.py
+--+++ b/backend/server.py
+--@@ -270,6 +270,25 @@ class DashboardStats(BaseModel):
+--     pending_cases: int
+--     pending_maintenance: int
+-- 
+--+# Home Care Models
+--+class HomeCareCreate(BaseModel):
+--+    medical_record_number: str
+--+    patient_name: str
+--+    age: int
+--+    department: str
+--+    home_address: str
+--+
+--+class HomeCareResponse(BaseModel):
+--+    id: str
+--+    medical_record_number: str
+--+    patient_name: str
+--+    age: int
+--+    department: str
+--+    home_address: str
+--+    created_by: str
+--+    created_by_name: str
+--+    created_at: str
+--+
+-- # ==================== HELPER FUNCTIONS ====================
+-- 
+-- def hash_password(password: str) -> str:
+--diff --git a/model.patch b/model.patch
+--index d00087e..e69de29 100644
+----- a/model.patch
+--+++ b/model.patch
+--@@ -1,810 +0,0 @@
+---diff --git a/backend/server.py b/backend/server.py
+---index 53f288c..ea16c48 100644
+------ a/backend/server.py
+---+++ b/backend/server.py
+---@@ -279,7 +279,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
+--- 
+--- def create_access_token(data: dict) -> str:
+---     to_encode = data.copy()
+----    expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+---+    expire = get_makkah_time() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+---     to_encode.update({"exp": expire})
+---     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+---     return encoded_jwt
+---@@ -370,7 +370,7 @@ async def create_user(user: UserCreate, current_user: dict = Depends(require_rol
+---         "role": user.role,
+---         "name": user.name,
+---         "phone": user.phone,
+----        "created_at": datetime.utcnow()
+---+        "created_at": get_makkah_time()
+---     }
+---     
+---     result = await db.users.insert_one(user_dict)
+---@@ -425,7 +425,7 @@ async def delete_user(user_id: str, current_user: dict = Depends(require_role(Us
+--- async def create_ambulance(ambulance: AmbulanceCreate, current_user: dict = Depends(require_role(UserRole.ADMIN))):
+---     ambulance_dict = ambulance.dict()
+---     ambulance_dict["assigned_driver_id"] = None
+----    ambulance_dict["created_at"] = datetime.utcnow()
+---+    ambulance_dict["created_at"] = get_makkah_time()
+---     
+---     result = await db.ambulances.insert_one(ambulance_dict)
+---     return {"id": str(result.inserted_id), "message": "Ambulance created successfully"}
+---@@ -508,7 +508,7 @@ async def create_schedule(schedule: ScheduleCreate, current_user: dict = Depends
+---     schedule_dict = schedule.dict()
+---     schedule_dict["driver_name"] = driver["name"]
+---     schedule_dict["ambulance_number"] = ambulance["vehicle_number"]
+----    schedule_dict["created_at"] = datetime.utcnow()
+---+    schedule_dict["created_at"] = get_makkah_time()
+---     
+---     result = await db.schedules.insert_one(schedule_dict)
+---     return {"id": str(result.inserted_id), "message": "Schedule created successfully"}
+---@@ -550,7 +550,7 @@ async def create_daily_check(
+---     check: DailyCheckCreate,
+---     current_user: dict = Depends(require_role(UserRole.DRIVER, UserRole.NURSING, UserRole.MAINTENANCE))
+--- ):
+----    today = datetime.utcnow().strftime("%Y-%m-%d")
+---+    today = get_makkah_time().strftime("%Y-%m-%d")
+---     
+---     # التحقق من عدم وجود تشييك سابق لنفس الإسعاف في نفس اليوم من نفس النوع
+---     existing_check = await db.daily_checks.find_one({
+---@@ -570,9 +570,9 @@ async def create_daily_check(
+---     check_dict["checker_name"] = current_user["name"]
+---     check_dict["checker_role"] = current_user["role"]
+---     check_dict["date"] = today
+----    check_dict["time"] = datetime.utcnow().strftime("%H:%M")
+---+    check_dict["time"] = get_makkah_time().strftime("%H:%M")
+---     check_dict["status"] = "completed"
+----    check_dict["created_at"] = datetime.utcnow()
+---+    check_dict["created_at"] = get_makkah_time()
+---     
+---     result = await db.daily_checks.insert_one(check_dict)
+---     return {"id": str(result.inserted_id), "message": "تم إجراء التشييك اليومي بنجاح"}
+---@@ -581,7 +581,7 @@ async def create_daily_check(
+--- async def get_today_checks(
+---     current_user: dict = Depends(require_role(UserRole.DRIVER, UserRole.NURSING, UserRole.MAINTENANCE, UserRole.ADMIN, UserRole.VIEWER))
+--- ):
+----    today = datetime.utcnow().strftime("%Y-%m-%d")
+---+    today = get_makkah_time().strftime("%Y-%m-%d")
+---     query = {"date": today}
+---     
+---     # Drivers and nursing see checks based on their type
+---@@ -758,7 +758,7 @@ async def create_case(case: CaseCreate, current_user: dict = Depends(require_rol
+---     case_dict["approved_by_hospital"] = False
+---     case_dict["created_by"] = str(current_user["_id"])
+---     case_dict["created_by_name"] = current_user["name"]
+----    case_dict["created_at"] = datetime.utcnow()
+---+    case_dict["created_at"] = get_makkah_time()
+---     case_dict["assigned_ambulance_id"] = None
+---     case_dict["assigned_driver_id"] = None
+---     
+---@@ -873,7 +873,7 @@ async def create_maintenance(maintenance: MaintenanceCreate, current_user: dict
+---     maintenance_dict["status"] = "pending"
+---     maintenance_dict["reported_by"] = str(current_user["_id"])
+---     maintenance_dict["reported_by_name"] = current_user["name"]
+----    maintenance_dict["reported_date"] = datetime.utcnow()
+---+    maintenance_dict["reported_date"] = get_makkah_time()
+---     maintenance_dict["completed_date"] = None
+---     maintenance_dict["notes"] = None
+---     
+---@@ -945,7 +945,7 @@ async def close_maintenance(maintenance_id: str, notes: Optional[str] = None, cu
+---     # Update maintenance status to completed
+---     update_data = {
+---         "status": "completed",
+----        "completed_date": datetime.utcnow()
+---+        "completed_date": get_makkah_time()
+---     }
+---     if notes:
+---         update_data["notes"] = notes
+---@@ -1128,7 +1128,7 @@ async def initialize_admin():
+---             "role": UserRole.ADMIN,
+---             "name": "ياسر الزهراني - مشرف النقل الإسعافي",
+---             "phone": None,
+----            "created_at": datetime.utcnow()
+---+            "created_at": get_makkah_time()
+---         }
+---         await db.users.insert_one(admin_user)
+---         logger.info("Admin user created: email=Yealzahrani@moh.gov.sa")
+---diff --git a/model.patch b/model.patch
+---index 90c4f62..e83e05f 100644
+------ a/model.patch
+---+++ b/model.patch
+---@@ -1,699 +0,0 @@
+----diff --git a/backend/server.py b/backend/server.py
+----index e3331b1..6b9dfaa 100644
+------- a/backend/server.py
+----+++ b/backend/server.py
+----@@ -17,6 +17,19 @@ from bson import ObjectId
+---- ROOT_DIR = Path(__file__).parent
+---- load_dotenv(ROOT_DIR / '.env')
+---- 
+----+# Makkah timezone
+----+MAKKAH_TZ = ZoneInfo("Asia/Riyadh")
+----+
+----+def get_makkah_time():
+----+    """Get current time in Makkah timezone"""
+----+    return datetime.now(MAKKAH_TZ)
+----+
+----+def utc_to_makkah(utc_time):
+----+    """Convert UTC time to Makkah timezone"""
+----+    if utc_time.tzinfo is None:
+----+        utc_time = utc_time.replace(tzinfo=ZoneInfo("UTC"))
+----+    return utc_time.astimezone(MAKKAH_TZ)
+----+
+---- # MongoDB connection
+---- mongo_url = os.environ['MONGO_URL']
+---- client = AsyncIOMotorClient(mongo_url)
+----diff --git a/model.patch b/model.patch
+----index 4553897..e69de29 100644
+------- a/model.patch
+----+++ b/model.patch
+----@@ -1,670 +0,0 @@
+-----diff --git a/model.patch b/model.patch
+-----index af56235..e69de29 100644
+-------- a/model.patch
+-----+++ b/model.patch
+-----@@ -1,665 +0,0 @@
+------diff --git a/backend/server.py b/backend/server.py
+------index 7fbe693..60475d1 100644
+--------- a/backend/server.py
+------+++ b/backend/server.py
+------@@ -924,63 +924,6 @@ async def get_dashboard_stats(current_user: dict = Depends(require_role(UserRole
+------         pending_maintenance=pending_maintenance
+------     )
+------ 
+-------# Include router
+-------app.include_router(api_router)
+-------
+-------app.add_middleware(
+-------    CORSMiddleware,
+-------    allow_credentials=True,
+-------    allow_origins=["*"],
+-------    allow_methods=["*"],
+-------    allow_headers=["*"],
+-------)
+-------
+-------# Configure logging
+-------logging.basicConfig(
+-------    level=logging.INFO,
+-------    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+-------)
+-------logger = logging.getLogger(__name__)
+-------
+-------@app.on_event("shutdown")
+-------async def shutdown_db_client():
+-------    client.close()
+-------
+-------# Initialize admin user if not exists
+-------@app.on_event("startup")
+-------async def initialize_admin():
+-------    # Check with both old and new email
+-------    admin = await db.users.find_one({
+-------        "$or": [
+-------            {"email": "yealzahrani@moh.gov.sa"},
+-------            {"email": "Yealzahrani@moh.gov.sa"}
+-------        ]
+-------    })
+-------    
+-------    if admin:
+-------        # Update existing admin with correct email
+-------        await db.users.update_one(
+-------            {"_id": admin["_id"]},
+-------            {"$set": {
+-------                "email": "Yealzahrani@moh.gov.sa",
+-------                "password": hash_password("Yasser1407@")
+-------            }}
+-------        )
+-------        logger.info("Admin user updated: email=Yealzahrani@moh.gov.sa")
+-------    else:
+-------        # Create new admin
+-------        admin_user = {
+-------            "email": "Yealzahrani@moh.gov.sa",
+-------            "employee_number": "ADMIN001",
+-------            "password": hash_password("Yasser1407@"),
+-------            "role": UserRole.ADMIN,
+-------            "name": "ياسر الزهراني - مشرف النقل الإسعافي",
+-------            "phone": None,
+-------            "created_at": datetime.utcnow()
+-------        }
+-------        await db.users.insert_one(admin_user)
+-------        logger.info("Admin user created: email=Yealzahrani@moh.gov.sa")
+-------
+------ # Reports endpoints
+------ from fastapi.responses import StreamingResponse
+------ from reports import create_daily_check_report, create_trips_report, create_maintenance_report
+------@@ -1074,3 +1017,60 @@ async def get_maintenance_report(
+------             "Content-Disposition": f"attachment; filename=maintenance_{date_from}_to_{date_to}.pdf"
+------         }
+------     )
+------+
+------+# Include router
+------+app.include_router(api_router)
+------+
+------+app.add_middleware(
+------+    CORSMiddleware,
+------+    allow_credentials=True,
+------+    allow_origins=["*"],
+------+    allow_methods=["*"],
+------+    allow_headers=["*"],
+------+)
+------+
+------+# Configure logging
+------+logging.basicConfig(
+------+    level=logging.INFO,
+------+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+------+)
+------+logger = logging.getLogger(__name__)
+------+
+------+@app.on_event("shutdown")
+------+async def shutdown_db_client():
+------+    client.close()
+------+
+------+# Initialize admin user if not exists
+------+@app.on_event("startup")
+------+async def initialize_admin():
+------+    # Check with both old and new email
+------+    admin = await db.users.find_one({
+------+        "$or": [
+------+            {"email": "yealzahrani@moh.gov.sa"},
+------+            {"email": "Yealzahrani@moh.gov.sa"}
+------+        ]
+------+    })
+------+    
+------+    if admin:
+------+        # Update existing admin with correct email
+------+        await db.users.update_one(
+------+            {"_id": admin["_id"]},
+------+            {"$set": {
+------+                "email": "Yealzahrani@moh.gov.sa",
+------+                "password": hash_password("Yasser1407@")
+------+            }}
+------+        )
+------+        logger.info("Admin user updated: email=Yealzahrani@moh.gov.sa")
+------+    else:
+------+        # Create new admin
+------+        admin_user = {
+------+            "email": "Yealzahrani@moh.gov.sa",
+------+            "employee_number": "ADMIN001",
+------+            "password": hash_password("Yasser1407@"),
+------+            "role": UserRole.ADMIN,
+------+            "name": "ياسر الزهراني - مشرف النقل الإسعافي",
+------+            "phone": None,
+------+            "created_at": datetime.utcnow()
+------+        }
+------+        await db.users.insert_one(admin_user)
+------+        logger.info("Admin user created: email=Yealzahrani@moh.gov.sa")
+------diff --git a/frontend/.metro-cache/cache/00/7da67fd2339a96613a92dba80bda327b8ebe849f9676252723feb51597ce710fb01754 b/frontend/.metro-cache/cache/00/7da67fd2339a96613a92dba80bda327b8ebe849f9676252723feb51597ce710fb01754
+------index 3bc566e..bf21c7e 100644
+--------- a/frontend/.metro-cache/cache/00/7da67fd2339a96613a92dba80bda327b8ebe849f9676252723feb51597ce710fb01754
+------+++ b/frontend/.metro-cache/cache/00/7da67fd2339a96613a92dba80bda327b8ebe849f9676252723feb51597ce710fb01754
+------@@ -1 +1 @@
+-------{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  Object.defineProperty(exports, \"__esModule\", {\n    value: true\n  });\n  exports.default = void 0;\n  var _default = exports.default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://parawatch.preview.emergentagent.com\"\n  };\n});","lineCount":9,"map":[[6,35,1,15],[7,4,1,16],[7,29,1,41],[7,31,1,42],[8,2,1,88],[8,3,1,89],[9,0,1,89],[9,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"}},"type":"js/module"}]}
+------\ No newline at end of file
+------+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  Object.defineProperty(exports, \"__esModule\", {\n    value: true\n  });\n  exports.default = void 0;\n  var _default = exports.default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://ambiman-fixes.preview.emergentagent.com\"\n  };\n});","lineCount":9,"map":[[6,35,1,15],[7,4,1,16],[7,29,1,41],[7,31,1,42],[8,2,1,88],[8,3,1,89],[9,0,1,89],[9,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"}},"type":"js/module"}]}
+------\ No newline at end of file
+------diff --git a/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b210a5ac91cab6b9d221dadefc69e4c18fda52042df b/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b210a5ac91cab6b9d221dadefc69e4c18fda52042df
+------index 3204fa7..c590968 100644
+--------- a/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b210a5ac91cab6b9d221dadefc69e4c18fda52042df
+------+++ b/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b210a5ac91cab6b9d221dadefc69e4c18fda52042df
+------@@ -1 +1 @@
+-------{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://parawatch.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,98],[15,3,1,99],[16,0,1,100],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://ambiman-fixes.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,98],[15,3,1,99],[16,0,1,100],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------diff --git a/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b21141e8562a68991410714bbe54e8e4631fb838c4b b/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b21141e8562a68991410714bbe54e8e4631fb838c4b
+------index 3204fa7..c590968 100644
+--------- a/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b21141e8562a68991410714bbe54e8e4631fb838c4b
+------+++ b/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b21141e8562a68991410714bbe54e8e4631fb838c4b
+------@@ -1 +1 @@
+-------{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://parawatch.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,98],[15,3,1,99],[16,0,1,100],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://ambiman-fixes.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,98],[15,3,1,99],[16,0,1,100],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------diff --git a/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b2154036fc115af3d7e376d343e43fc05d4b2437176 b/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b2154036fc115af3d7e376d343e43fc05d4b2437176
+------index eb3091f..c9c1fe3 100644
+--------- a/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b2154036fc115af3d7e376d343e43fc05d4b2437176
+------+++ b/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b2154036fc115af3d7e376d343e43fc05d4b2437176
+------@@ -1 +1 @@
+-------{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://parawatch.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,87],[15,3,1,88],[16,0,1,89],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://ambiman-fixes.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,87],[15,3,1,88],[16,0,1,89],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------diff --git a/frontend/.metro-cache/cache/3c/7a05ce47f138a82420bdc50bfed5757b8ebe849f9676252723feb51597ce710fb01754 b/frontend/.metro-cache/cache/3c/7a05ce47f138a82420bdc50bfed5757b8ebe849f9676252723feb51597ce710fb01754
+------index 3bc566e..bf21c7e 100644
+--------- a/frontend/.metro-cache/cache/3c/7a05ce47f138a82420bdc50bfed5757b8ebe849f9676252723feb51597ce710fb01754
+------+++ b/frontend/.metro-cache/cache/3c/7a05ce47f138a82420bdc50bfed5757b8ebe849f9676252723feb51597ce710fb01754
+------@@ -1 +1 @@
+-------{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  Object.defineProperty(exports, \"__esModule\", {\n    value: true\n  });\n  exports.default = void 0;\n  var _default = exports.default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://parawatch.preview.emergentagent.com\"\n  };\n});","lineCount":9,"map":[[6,35,1,15],[7,4,1,16],[7,29,1,41],[7,31,1,42],[8,2,1,88],[8,3,1,89],[9,0,1,89],[9,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"}},"type":"js/module"}]}
+------\ No newline at end of file
+------+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  Object.defineProperty(exports, \"__esModule\", {\n    value: true\n  });\n  exports.default = void 0;\n  var _default = exports.default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://ambiman-fixes.preview.emergentagent.com\"\n  };\n});","lineCount":9,"map":[[6,35,1,15],[7,4,1,16],[7,29,1,41],[7,31,1,42],[8,2,1,88],[8,3,1,89],[9,0,1,89],[9,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"}},"type":"js/module"}]}
+------\ No newline at end of file
+------diff --git a/frontend/.metro-cache/cache/56/4eb72eb586170f857321f71fb94546be1d44acf2390e38d89bafb1f63a190941cd3ac5 b/frontend/.metro-cache/cache/56/4eb72eb586170f857321f71fb94546be1d44acf2390e38d89bafb1f63a190941cd3ac5
+------index 6965ceb..4f557d9 100644
+--------- a/frontend/.metro-cache/cache/56/4eb72eb586170f857321f71fb94546be1d44acf2390e38d89bafb1f63a190941cd3ac5
+------+++ b/frontend/.metro-cache/cache/56/4eb72eb586170f857321f71fb94546be1d44acf2390e38d89bafb1f63a190941cd3ac5
+------@@ -1 +1 @@
+-------{"dependencies":[{"name":"@babel/runtime/helpers/interopRequireDefault","data":{"asyncType":null,"isESMImport":false,"locs":[],"key":"kslwqCIsh6ew+I1KeA1rlVRjsAk=","exportNames":["*"]}},{"name":"react-native-web/dist/exports/View","data":{"asyncType":null,"isESMImport":false,"locs":[],"key":"4kYBDC6LJJXoH7P9rWDi3vkLVB0=","exportNames":["*"]}},{"name":"react-native-web/dist/exports/StyleSheet","data":{"asyncType":null,"isESMImport":false,"locs":[],"key":"MK7+k1V+KnvCVW7Kj2k/ydtjmVU=","exportNames":["*"]}},{"name":"react-native-web/dist/exports/Image","data":{"asyncType":null,"isESMImport":false,"locs":[],"key":"h9Yjx6LR7umCdPP226caWyLdUPo=","exportNames":["*"]}},{"name":"react/jsx-runtime","data":{"asyncType":null,"isESMImport":false,"locs":[],"key":"3suYSPX9nHbHZ1xNTsKXtKj0atE=","exportNames":["*"]}},{"name":"../assets/images/app-image.png","data":{"asyncType":null,"isESMImport":false,"locs":[{"start":{"line":11,"column":16,"index":311},"end":{"line":11,"column":57,"index":352}}],"key":"huRoscpcFqqR/a/ZmOSE4oxPmPE=","exportNames":["*"]}}],"output":[{"data":{"code":"__d(function(g,r,i,a,m,e,d){var t=r(d[0]);Object.defineProperty(e,\"__esModule\",{value:!0}),e.default=function(){return console.log(s,\"EXPO_PUBLIC_BACKEND_URL\"),(0,l.jsx)(n.default,{style:u.container,children:(0,l.jsx)(o.default,{source:r(d[5]),style:u.image})})};var n=t(r(d[1])),c=t(r(d[2])),o=t(r(d[3])),l=r(d[4]);const s=\"https://parawatch.preview.emergentagent.com\";const u=c.default.create({container:{flex:1,backgroundColor:\"#0c0c0c\",alignItems:\"center\",justifyContent:\"center\"},image:{width:\"100%\",height:\"100%\",resizeMode:\"contain\"}})});","lineCount":1,"map":[[1,101,5,15],[1,112,8,2],[1,119,6,2,"console"],[1,127,6,10,"log"],[1,131,6,14,"EXPO_PUBLIC_BACKEND_URL"],[1,133,6,39],[1,161,9,4],[1,163,9,4,"_jsxRuntime"],[1,165,9,4,"jsx"],[1,170,9,5,"_View"],[1,172,9,5,"default"],[1,180,9,9],[1,181,9,10,"style"],[1,187,9,17,"styles"],[1,189,9,24,"container"],[1,199,9,34,"children"],[1,209,10,6],[1,211,10,6,"_jsxRuntime"],[1,213,10,6,"jsx"],[1,218,10,7,"_Image"],[1,220,10,7,"default"],[1,228,10,12],[1,229,11,8,"source"],[1,236,11,16,"require"],[1,238,11,23,"d"],[1,240,11,23],[1,244,12,8,"style"],[1,250,12,15,"styles"],[1,252,12,22,"image"],[1,261,16,0],[1,263],[1,316,3,0],[1,322,3,6,"EXPO_PUBLIC_BACKEND_URL"],[1,324,3,29],[1,371,18,0],[1,377,18,6,"styles"],[1,379,18,15,"StyleSheet"],[1,389,18,26,"create"],[1,396,18,33],[1,397,19,2,"container"],[1,407,19,13],[1,408,20,4,"flex"],[1,413,20,10],[1,415,21,4,"backgroundColor"],[1,431,21,21],[1,441,22,4,"alignItems"],[1,452,22,16],[1,461,23,4,"justifyContent"],[1,476,23,20],[1,486,25,2,"image"],[1,492,25,9],[1,493,26,4,"width"],[1,499,26,11],[1,506,27,4,"height"],[1,513,27,12],[1,520,28,4,"resizeMode"],[1,531,28,16],[1,543,30,3],[1,546]],"functionMap":{"names":["<global>","Index"],"mappings":"AAA;eCI;CDW"}},"type":"js/module"}]}
+------\ No newline at end of file
+------+{"dependencies":[{"name":"@babel/runtime/helpers/interopRequireDefault","data":{"asyncType":null,"isESMImport":false,"locs":[],"key":"kslwqCIsh6ew+I1KeA1rlVRjsAk=","exportNames":["*"]}},{"name":"react-native-web/dist/exports/View","data":{"asyncType":null,"isESMImport":false,"locs":[],"key":"4kYBDC6LJJXoH7P9rWDi3vkLVB0=","exportNames":["*"]}},{"name":"react-native-web/dist/exports/StyleSheet","data":{"asyncType":null,"isESMImport":false,"locs":[],"key":"MK7+k1V+KnvCVW7Kj2k/ydtjmVU=","exportNames":["*"]}},{"name":"react-native-web/dist/exports/Image","data":{"asyncType":null,"isESMImport":false,"locs":[],"key":"h9Yjx6LR7umCdPP226caWyLdUPo=","exportNames":["*"]}},{"name":"react/jsx-runtime","data":{"asyncType":null,"isESMImport":false,"locs":[],"key":"3suYSPX9nHbHZ1xNTsKXtKj0atE=","exportNames":["*"]}},{"name":"../assets/images/app-image.png","data":{"asyncType":null,"isESMImport":false,"locs":[{"start":{"line":11,"column":16,"index":311},"end":{"line":11,"column":57,"index":352}}],"key":"huRoscpcFqqR/a/ZmOSE4oxPmPE=","exportNames":["*"]}}],"output":[{"data":{"code":"__d(function(g,r,i,a,m,e,d){var t=r(d[0]);Object.defineProperty(e,\"__esModule\",{value:!0}),e.default=function(){return console.log(s,\"EXPO_PUBLIC_BACKEND_URL\"),(0,l.jsx)(n.default,{style:u.container,children:(0,l.jsx)(o.default,{source:r(d[5]),style:u.image})})};var n=t(r(d[1])),c=t(r(d[2])),o=t(r(d[3])),l=r(d[4]);const s=\"https://ambiman-fixes.preview.emergentagent.com\";const u=c.default.create({container:{flex:1,backgroundColor:\"#0c0c0c\",alignItems:\"center\",justifyContent:\"center\"},image:{width:\"100%\",height:\"100%\",resizeMode:\"contain\"}})});","lineCount":1,"map":[[1,101,5,15],[1,112,8,2],[1,119,6,2,"console"],[1,127,6,10,"log"],[1,131,6,14,"EXPO_PUBLIC_BACKEND_URL"],[1,133,6,39],[1,161,9,4],[1,163,9,4,"_jsxRuntime"],[1,165,9,4,"jsx"],[1,170,9,5,"_View"],[1,172,9,5,"default"],[1,180,9,9],[1,181,9,10,"style"],[1,187,9,17,"styles"],[1,189,9,24,"container"],[1,199,9,34,"children"],[1,209,10,6],[1,211,10,6,"_jsxRuntime"],[1,213,10,6,"jsx"],[1,218,10,7,"_Image"],[1,220,10,7,"default"],[1,228,10,12],[1,229,11,8,"source"],[1,236,11,16,"require"],[1,238,11,23,"d"],[1,240,11,23],[1,244,12,8,"style"],[1,250,12,15,"styles"],[1,252,12,22,"image"],[1,261,16,0],[1,263],[1,316,3,0],[1,322,3,6,"EXPO_PUBLIC_BACKEND_URL"],[1,324,3,29],[1,371,18,0],[1,377,18,6,"styles"],[1,379,18,15,"StyleSheet"],[1,389,18,26,"create"],[1,396,18,33],[1,397,19,2,"container"],[1,407,19,13],[1,408,20,4,"flex"],[1,413,20,10],[1,415,21,4,"backgroundColor"],[1,431,21,21],[1,441,22,4,"alignItems"],[1,452,22,16],[1,461,23,4,"justifyContent"],[1,476,23,20],[1,486,25,2,"image"],[1,492,25,9],[1,493,26,4,"width"],[1,499,26,11],[1,506,27,4,"height"],[1,513,27,12],[1,520,28,4,"resizeMode"],[1,531,28,16],[1,543,30,3],[1,546]],"functionMap":{"names":["<global>","Index"],"mappings":"AAA;eCI;CDW"}},"type":"js/module"}]}
+------\ No newline at end of file
+------diff --git a/frontend/.metro-cache/cache/ab/d5234f0ba70feee3ef1263e0347d8d7b8ebe849f9676252723feb51597ce710fb01754 b/frontend/.metro-cache/cache/ab/d5234f0ba70feee3ef1263e0347d8d7b8ebe849f9676252723feb51597ce710fb01754
+------index 3bc566e..bf21c7e 100644
+--------- a/frontend/.metro-cache/cache/ab/d5234f0ba70feee3ef1263e0347d8d7b8ebe849f9676252723feb51597ce710fb01754
+------+++ b/frontend/.metro-cache/cache/ab/d5234f0ba70feee3ef1263e0347d8d7b8ebe849f9676252723feb51597ce710fb01754
+------@@ -1 +1 @@
+-------{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  Object.defineProperty(exports, \"__esModule\", {\n    value: true\n  });\n  exports.default = void 0;\n  var _default = exports.default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://parawatch.preview.emergentagent.com\"\n  };\n});","lineCount":9,"map":[[6,35,1,15],[7,4,1,16],[7,29,1,41],[7,31,1,42],[8,2,1,88],[8,3,1,89],[9,0,1,89],[9,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"}},"type":"js/module"}]}
+------\ No newline at end of file
+------+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  Object.defineProperty(exports, \"__esModule\", {\n    value: true\n  });\n  exports.default = void 0;\n  var _default = exports.default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://ambiman-fixes.preview.emergentagent.com\"\n  };\n});","lineCount":9,"map":[[6,35,1,15],[7,4,1,16],[7,29,1,41],[7,31,1,42],[8,2,1,88],[8,3,1,89],[9,0,1,89],[9,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"}},"type":"js/module"}]}
+------\ No newline at end of file
+------diff --git a/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d020a5ac91cab6b9d221dadefc69e4c18fda52042df b/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d020a5ac91cab6b9d221dadefc69e4c18fda52042df
+------index 3204fa7..c590968 100644
+--------- a/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d020a5ac91cab6b9d221dadefc69e4c18fda52042df
+------+++ b/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d020a5ac91cab6b9d221dadefc69e4c18fda52042df
+------@@ -1 +1 @@
+-------{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://parawatch.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,98],[15,3,1,99],[16,0,1,100],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://ambiman-fixes.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,98],[15,3,1,99],[16,0,1,100],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------diff --git a/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d02141e8562a68991410714bbe54e8e4631fb838c4b b/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d02141e8562a68991410714bbe54e8e4631fb838c4b
+------index 3204fa7..c590968 100644
+--------- a/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d02141e8562a68991410714bbe54e8e4631fb838c4b
+------+++ b/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d02141e8562a68991410714bbe54e8e4631fb838c4b
+------@@ -1 +1 @@
+-------{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://parawatch.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,98],[15,3,1,99],[16,0,1,100],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://ambiman-fixes.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,98],[15,3,1,99],[16,0,1,100],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------diff --git a/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d0254036fc115af3d7e376d343e43fc05d4b2437176 b/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d0254036fc115af3d7e376d343e43fc05d4b2437176
+------index eb3091f..c9c1fe3 100644
+--------- a/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d0254036fc115af3d7e376d343e43fc05d4b2437176
+------+++ b/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d0254036fc115af3d7e376d343e43fc05d4b2437176
+------@@ -1 +1 @@
+-------{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://parawatch.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,87],[15,3,1,88],[16,0,1,89],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://ambiman-fixes.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,87],[15,3,1,88],[16,0,1,89],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+------\ No newline at end of file
+------diff --git a/model.patch b/model.patch
+------index abde67c..6d7c842 100644
+--------- a/model.patch
+------+++ b/model.patch
+------@@ -1,410 +0,0 @@
+-------diff --git a/model.patch b/model.patch
+-------index 0821777..e69de29 100644
+---------- a/model.patch
+-------+++ b/model.patch
+-------@@ -1,405 +0,0 @@
+--------diff --git a/model.patch b/model.patch
+--------index 90ae389..e69de29 100644
+----------- a/model.patch
+--------+++ b/model.patch
+--------@@ -1,400 +0,0 @@
+---------diff --git a/frontend/contexts/AuthContext.tsx b/frontend/contexts/AuthContext.tsx
+---------index dcc00ad..cec3c6d 100644
+------------ a/frontend/contexts/AuthContext.tsx
+---------+++ b/frontend/contexts/AuthContext.tsx
+---------@@ -1,7 +1,6 @@
+--------- import React, { createContext, useState, useContext, useEffect } from 'react';
+--------- import AsyncStorage from '@react-native-async-storage/async-storage';
+--------- import axios from 'axios';
+----------import { useRouter } from 'expo-router';
+--------- 
+--------- const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+--------- 
+---------diff --git a/model.patch b/model.patch
+---------index 803e8f7..e69de29 100644
+------------ a/model.patch
+---------+++ b/model.patch
+---------@@ -1,383 +0,0 @@
+----------diff --git a/frontend/contexts/AuthContext.tsx b/frontend/contexts/AuthContext.tsx
+----------index cec3c6d..dcc00ad 100644
+------------- a/frontend/contexts/AuthContext.tsx
+----------+++ b/frontend/contexts/AuthContext.tsx
+----------@@ -1,6 +1,7 @@
+---------- import React, { createContext, useState, useContext, useEffect } from 'react';
+---------- import AsyncStorage from '@react-native-async-storage/async-storage';
+---------- import axios from 'axios';
+----------+import { useRouter } from 'expo-router';
+---------- 
+---------- const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+---------- 
+----------diff --git a/model.patch b/model.patch
+----------index fa60ef1..e69de29 100644
+------------- a/model.patch
+----------+++ b/model.patch
+----------@@ -1,366 +0,0 @@
+-----------diff --git a/model.patch b/model.patch
+-----------index f45dc4c..e69de29 100644
+-------------- a/model.patch
+-----------+++ b/model.patch
+-----------@@ -1,361 +0,0 @@
+------------diff --git a/frontend/app/index.tsx b/frontend/app/index.tsx
+------------index df3645c..a232394 100644
+--------------- a/frontend/app/index.tsx
+------------+++ b/frontend/app/index.tsx
+------------@@ -25,8 +25,10 @@ export default function LoginScreen() {
+------------   const router = useRouter();
+------------ 
+------------   useEffect(() => {
+-------------    if (!loading && user) {
+-------------      router.replace('/(tabs)');
+------------+    if (!loading) {
+------------+      if (user) {
+------------+        router.replace('/(tabs)');
+------------+      }
+------------     }
+------------   }, [user, loading]);
+------------ 
+------------@@ -53,11 +55,6 @@ export default function LoginScreen() {
+------------       </View>
+------------     );
+------------   }
+-------------  
+-------------  // If user is logged out, make sure we're on login screen
+-------------  if (!user && !loading) {
+-------------    // Already on login screen, do nothing
+-------------  }
+------------ 
+------------   return (
+------------     <KeyboardAvoidingView
+------------diff --git a/model.patch b/model.patch
+------------index bbf4d07..e69de29 100644
+--------------- a/model.patch
+------------+++ b/model.patch
+------------@@ -1,327 +0,0 @@
+-------------diff --git a/model.patch b/model.patch
+-------------index b17fed4..e69de29 100644
+---------------- a/model.patch
+-------------+++ b/model.patch
+-------------@@ -1,322 +0,0 @@
+--------------diff --git a/model.patch b/model.patch
+--------------index 795f80d..e69de29 100644
+----------------- a/model.patch
+--------------+++ b/model.patch
+--------------@@ -1,317 +0,0 @@
+---------------diff --git a/frontend/app/(tabs)/_layout.tsx b/frontend/app/(tabs)/_layout.tsx
+---------------index 568f0de..efbffcf 100644
+------------------ a/frontend/app/(tabs)/_layout.tsx
+---------------+++ b/frontend/app/(tabs)/_layout.tsx
+---------------@@ -103,6 +103,7 @@ export default function TabsLayout() {
+---------------           }}
+---------------         />
+---------------       </Tabs>
+---------------+      </>
+---------------     );
+---------------   }
+--------------- 
+---------------diff --git a/model.patch b/model.patch
+---------------index 21ba160..e69de29 100644
+------------------ a/model.patch
+---------------+++ b/model.patch
+---------------@@ -1,300 +0,0 @@
+----------------diff --git a/frontend/app/index.tsx b/frontend/app/index.tsx
+----------------index a0ba5e5..df3645c 100644
+------------------- a/frontend/app/index.tsx
+----------------+++ b/frontend/app/index.tsx
+----------------@@ -53,6 +53,11 @@ export default function LoginScreen() {
+----------------       </View>
+----------------     );
+----------------   }
+----------------+  
+----------------+  // If user is logged out, make sure we're on login screen
+----------------+  if (!user && !loading) {
+----------------+    // Already on login screen, do nothing
+----------------+  }
+---------------- 
+----------------   return (
+----------------     <KeyboardAvoidingView
+----------------diff --git a/model.patch b/model.patch
+----------------index c61637d..e69de29 100644
+------------------- a/model.patch
+----------------+++ b/model.patch
+----------------@@ -1,279 +0,0 @@
+-----------------diff --git a/model.patch b/model.patch
+-----------------index e660894..e69de29 100644
+-------------------- a/model.patch
+-----------------+++ b/model.patch
+-----------------@@ -1,274 +0,0 @@
+------------------diff --git a/model.patch b/model.patch
+------------------index 9c20e81..e69de29 100644
+--------------------- a/model.patch
+------------------+++ b/model.patch
+------------------@@ -1,269 +0,0 @@
+-------------------diff --git a/model.patch b/model.patch
+-------------------index d82cdb1..e69de29 100644
+---------------------- a/model.patch
+-------------------+++ b/model.patch
+-------------------@@ -1,264 +0,0 @@
+--------------------diff --git a/frontend/app/(tabs)/maintenance.tsx b/frontend/app/(tabs)/maintenance.tsx
+--------------------index abb7434..5665cc8 100644
+----------------------- a/frontend/app/(tabs)/maintenance.tsx
+--------------------+++ b/frontend/app/(tabs)/maintenance.tsx
+--------------------@@ -112,12 +112,36 @@ export default function MaintenanceScreen() {
+--------------------       });
+--------------------       loadData();
+--------------------     } catch (error: any) {
+---------------------      Alert.alert('خطأ', error.response?.data?.detail || 'فشل إضافة التقرير');
+--------------------+      Alert.alert('خطأ', error.response?.data?.detail || 'فشل إضافة تقرير الصيانة');
+--------------------     } finally {
+--------------------       setSubmitting(false);
+--------------------     }
+--------------------   };
+-------------------- 
+--------------------+  const handleCloseMaintenance = (maintenanceId: string, ambulanceNumber: string) => {
+--------------------+    Alert.alert(
+--------------------+      'إغلاق بلاغ الصيانة',
+--------------------+      `هل أنت متأكد من إغلاق بلاغ الصيانة للإسعاف ${ambulanceNumber} وإعادته للخدمة؟`,
+--------------------+      [
+--------------------+        { text: 'إلغاء', style: 'cancel' },
+--------------------+        {
+--------------------+          text: 'إغلاق وإعادة للخدمة',
+--------------------+          style: 'default',
+--------------------+          onPress: async () => {
+--------------------+            try {
+--------------------+              await api.put(`/maintenance/${maintenanceId}/close`);
+--------------------+              Alert.alert('نجاح', 'تم إغلاق البلاغ وإعادة الإسعاف للخدمة');
+--------------------+              loadData();
+--------------------+            } catch (error) {
+--------------------+              console.error('Error closing maintenance:', error);
+--------------------+              Alert.alert('خطأ', 'فشل إغلاق بلاغ الصيانة');
+--------------------+            }
+--------------------+          },
+--------------------+        },
+--------------------+      ]
+--------------------+    );
+--------------------+  };
+--------------------+
+--------------------   const getStatusColor = (status: string) => {
+--------------------     switch (status) {
+--------------------       case 'pending':
+--------------------@@ -780,4 +804,19 @@ const styles = StyleSheet.create({
+--------------------     fontSize: 18,
+--------------------     fontWeight: 'bold',
+--------------------   },
+--------------------+  closeButton: {
+--------------------+    backgroundColor: '#4caf50',
+--------------------+    borderRadius: 8,
+--------------------+    padding: 12,
+--------------------+    flexDirection: 'row',
+--------------------+    alignItems: 'center',
+--------------------+    justifyContent: 'center',
+--------------------+    marginTop: 12,
+--------------------+  },
+--------------------+  closeButtonText: {
+--------------------+    color: '#fff',
+--------------------+    fontSize: 14,
+--------------------+    fontWeight: 'bold',
+--------------------+    marginLeft: 8,
+--------------------+  },
+-------------------- });
+--------------------diff --git a/model.patch b/model.patch
+--------------------index cc646f4..e69de29 100644
+----------------------- a/model.patch
+--------------------+++ b/model.patch
+--------------------@@ -1,197 +0,0 @@
+---------------------diff --git a/frontend/app/(tabs)/_layout.tsx b/frontend/app/(tabs)/_layout.tsx
+---------------------index 27a2e0d..ade9ab1 100644
+------------------------ a/frontend/app/(tabs)/_layout.tsx
+---------------------+++ b/frontend/app/(tabs)/_layout.tsx
+---------------------@@ -63,6 +63,33 @@ export default function TabsLayout() {
+---------------------             ),
+---------------------           }}
+---------------------         />
+---------------------+        <Tabs.Screen
+---------------------+          name="trips"
+---------------------+          options={{
+---------------------+            title: 'الرحلات',
+---------------------+            tabBarIcon: ({ color, size }) => (
+---------------------+              <Ionicons name="navigate" size={size} color={color} />
+---------------------+            ),
+---------------------+          }}
+---------------------+        />
+---------------------+        <Tabs.Screen
+---------------------+          name="cases"
+---------------------+          options={{
+---------------------+            title: 'الحالات',
+---------------------+            tabBarIcon: ({ color, size }) => (
+---------------------+              <Ionicons name="document-text" size={size} color={color} />
+---------------------+            ),
+---------------------+          }}
+---------------------+        />
+---------------------+        <Tabs.Screen
+---------------------+          name="maintenance"
+---------------------+          options={{
+---------------------+            title: 'الصيانة',
+---------------------+            tabBarIcon: ({ color, size }) => (
+---------------------+              <Ionicons name="build" size={size} color={color} />
+---------------------+            ),
+---------------------+          }}
+---------------------+        />
+---------------------         <Tabs.Screen
+---------------------           name="profile"
+---------------------           options={{
+---------------------diff --git a/model.patch b/model.patch
+---------------------index a063c87..e69de29 100644
+------------------------ a/model.patch
+---------------------+++ b/model.patch
+---------------------@@ -1,154 +0,0 @@
+----------------------diff --git a/frontend/app/(tabs)/index.tsx b/frontend/app/(tabs)/index.tsx
+----------------------index 1aa4437..f79b78d 100644
+------------------------- a/frontend/app/(tabs)/index.tsx
+----------------------+++ b/frontend/app/(tabs)/index.tsx
+----------------------@@ -155,6 +155,17 @@ export default function HomeScreen() {
+----------------------         </View>
+----------------------       )}
+---------------------- 
+----------------------+      {user?.role === 'nursing' && (
+----------------------+        <View style={styles.infoContainer}>
+----------------------+          <View style={styles.infoCard}>
+----------------------+            <Ionicons name="medkit" size={24} color="#9c27b0" />
+----------------------+            <Text style={styles.infoText}>
+----------------------+              مرحباً بك في قسم التمريض. يمكنك إدخال حالات المرضى والقيام بالتشييك الطبي اليومي للمعدات الطبية في الإسعافات.
+----------------------+            </Text>
+----------------------+          </View>
+----------------------+        </View>
+----------------------+      )}
+----------------------+
+----------------------       {user?.role === 'maintenance' && (
+----------------------         <View style={styles.infoContainer}>
+----------------------           <View style={styles.infoCard}>
+----------------------diff --git a/model.patch b/model.patch
+----------------------index 9b3940f..e69de29 100644
+------------------------- a/model.patch
+----------------------+++ b/model.patch
+----------------------@@ -1,127 +0,0 @@
+-----------------------diff --git a/model.patch b/model.patch
+-----------------------index db36c2e..e69de29 100644
+-------------------------- a/model.patch
+-----------------------+++ b/model.patch
+-----------------------@@ -1,49 +0,0 @@
+------------------------diff --git a/model.patch b/model.patch
+------------------------index 63afa50..e69de29 100644
+--------------------------- a/model.patch
+------------------------+++ b/model.patch
+------------------------@@ -1,44 +0,0 @@
+-------------------------diff --git a/model.patch b/model.patch
+-------------------------index 4026526..e69de29 100644
+---------------------------- a/model.patch
+-------------------------+++ b/model.patch
+-------------------------@@ -1,39 +0,0 @@
+--------------------------diff --git a/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b210a5ac91cab6b9d221dadefc69e4c18fda52042df b/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b210a5ac91cab6b9d221dadefc69e4c18fda52042df
+--------------------------new file mode 100644
+--------------------------index 0000000..51331e9
+----------------------------- /dev/null
+--------------------------+++ b/frontend/.metro-cache/cache/05/6043677e02214ff7e653d220638b210a5ac91cab6b9d221dadefc69e4c18fda52042df
+--------------------------@@ -0,0 +1 @@
+--------------------------+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://parawatch.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,98],[15,3,1,99],[16,0,1,100],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+--------------------------\ No newline at end of file
+--------------------------diff --git a/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d020a5ac91cab6b9d221dadefc69e4c18fda52042df b/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d020a5ac91cab6b9d221dadefc69e4c18fda52042df
+--------------------------new file mode 100644
+--------------------------index 0000000..51331e9
+----------------------------- /dev/null
+--------------------------+++ b/frontend/.metro-cache/cache/bf/7fa2f44a5e70dfffb51f0c46bb1d020a5ac91cab6b9d221dadefc69e4c18fda52042df
+--------------------------@@ -0,0 +1 @@
+--------------------------+{"dependencies":[],"output":[{"data":{"code":"__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {\n  \"use strict\";\n\n  Object.defineProperty(exports, '__esModule', {\n    value: true\n  });\n  Object.defineProperty(exports, \"default\", {\n    enumerable: true,\n    get: function () {\n      return _default;\n    }\n  });\n  var _default = {\n    \"EXPO_PUBLIC_BACKEND_URL\": \"https://parawatch.preview.emergentagent.com\"\n  };\n});","lineCount":16,"map":[[7,2,1,0,"Object"],[7,8,1,0],[7,9,1,0,"defineProperty"],[7,23,1,0],[7,24,1,0,"exports"],[7,31,1,0],[8,4,1,0,"enumerable"],[8,14,1,0],[9,4,1,0,"get"],[9,7,1,0],[9,18,1,0,"get"],[9,19,1,0],[10,6,1,0],[10,13,1,0,"_default"],[10,21,1,0],[11,4,1,0],[12,2,1,0],[13,2,1,0],[13,6,1,0,"_default"],[13,14,1,0],[13,17,1,15],[14,4,1,16],[14,29,1,41],[14,31,1,42],[15,2,1,98],[15,3,1,99],[16,0,1,100],[16,3]],"functionMap":{"names":["<global>"],"mappings":"AAA"},"hasCjsExports":false},"type":"js/module"}]}
+--------------------------\ No newline at end of file
+--------------------------diff --git a/model.patch b/model.patch
+--------------------------index d2d5acc..e69de29 100644
+----------------------------- a/model.patch
+--------------------------+++ b/model.patch
+--------------------------@@ -1,18 +0,0 @@
+---------------------------diff --git a/model.patch b/model.patch
+---------------------------index 7b03ba4..e69de29 100644
+------------------------------ a/model.patch
+---------------------------+++ b/model.patch
+---------------------------@@ -1,13 +0,0 @@
+----------------------------diff --git a/backend/.env b/backend/.env
+----------------------------index 0f4322c..b675162 100644
+------------------------------- a/backend/.env
+----------------------------+++ b/backend/.env
+----------------------------@@ -1,2 +1,4 @@
+-----------------------------MONGO_URL="mongodb://localhost:27017"
+-----------------------------DB_NAME="test_database"
+----------------------------\ No newline at end of file
+----------------------------+MONGO_URL=mongodb://127.0.0.1:27017/
+----------------------------+DB_NAME=prod
+----------------------------+SECRET_KEY=k8174QJyw2ABMZpQWAdh-HuJC2ZpDJnU2A8X_FzVrYY
+----------------------------+CORS_ORIGINS=*
+----------------------------\ No newline at end of file
+-----------------------diff --git a/test_result.md b/test_result.md
+-----------------------index 4d725dc..cc71664 100644
+-------------------------- a/test_result.md
+-----------------------+++ b/test_result.md
+-----------------------@@ -107,39 +107,48 @@ user_problem_statement: "بناء تطبيق موبايل متكامل لإدا
+----------------------- backend:
+-----------------------   - task: "Cases CRUD API (Create, Read, Update, Delete)"
+-----------------------     implemented: true
+------------------------    working: "NA"
+-----------------------+    working: true
+-----------------------     file: "/app/backend/server.py"
+-----------------------     stuck_count: 0
+-----------------------     priority: "high"
+------------------------    needs_retesting: true
+-----------------------+    needs_retesting: false
+-----------------------     status_history:
+-----------------------       - working: "NA"
+-----------------------         agent: "main"
+-----------------------         comment: "تم إضافة وظائف التعديل والحذف للحالات. يدعم التحديث الكامل للحالة، والحذف مع فحص الصلاحيات (المسؤول أو منشئ الحالة فقط)"
+-----------------------+      - working: true
+-----------------------+        agent: "testing"
+-----------------------+        comment: "✅ تم اختبار Cases API بنجاح. PUT /api/cases/{id} يعمل بشكل صحيح للمنشئ والمشرف، ويرفض الوصول غير المصرح (403). DELETE /api/cases/{id} يعمل بشكل صحيح للمنشئ والمشرف، ويرفض الوصول غير المصرح (403). جميع اختبارات الصلاحيات تعمل كما هو متوقع."
+----------------------- 
+-----------------------   - task: "Users CRUD API (Create, Read, Update, Delete)"
+-----------------------     implemented: true
+------------------------    working: "NA"
+-----------------------+    working: true
+-----------------------     file: "/app/backend/server.py"
+-----------------------     stuck_count: 0
+-----------------------     priority: "high"
+------------------------    needs_retesting: true
+-----------------------+    needs_retesting: false
+-----------------------     status_history:
+-----------------------       - working: "NA"
+-----------------------         agent: "main"
+-----------------------         comment: "API للمستخدمين موجود بالفعل. يدعم الإنشاء، القراءة، التحديث، والحذف"
+-----------------------+      - working: true
+-----------------------+        agent: "testing"
+-----------------------+        comment: "✅ تم اختبار Users API بنجاح. PUT /api/users/{id} يعمل بشكل صحيح للمشرف مع جميع الحقول (email, name, phone) مع وبدون كلمة المرور. يرفض الوصول غير المصرح للمستخدمين العاديين (403). التحديث مع كلمة المرور اختيارية يعمل بشكل صحيح."
+----------------------- 
+-----------------------   - task: "Ambulances CRUD API (Create, Read, Update, Delete)"
+-----------------------     implemented: true
+------------------------    working: "NA"
+-----------------------+    working: true
+-----------------------     file: "/app/backend/server.py"
+-----------------------     stuck_count: 0
+-----------------------     priority: "high"
+------------------------    needs_retesting: true
+-----------------------+    needs_retesting: false
+-----------------------     status_history:
+-----------------------       - working: "NA"
+-----------------------         agent: "main"
+-----------------------         comment: "API لسيارات الإسعاف موجود بالفعل. يدعم الإنشاء، القراءة، التحديث، والحذف"
+-----------------------+      - working: true
+-----------------------+        agent: "testing"
+-----------------------+        comment: "✅ تم اختبار Ambulances API بنجاح. PUT /api/ambulances/{id} يعمل بشكل صحيح للمشرف مع جميع الحقول بما في ذلك الحالة (status). يرفض الوصول غير المصرح للمستخدمين العاديين (403). تحديث الحالة من maintenance إلى active يعمل بشكل صحيح."
+----------------------- 
+----------------------- frontend:
+-----------------------   - task: "Cases Screen - Edit & Delete functionality"
+-----------------------@@ -189,7 +198,6 @@ test_plan:
+-----------------------     - "Cases Screen - Edit & Delete functionality"
+-----------------------     - "Users Screen - Edit functionality"
+-----------------------     - "Ambulances Screen - Edit & Delete functionality"
+------------------------    - "Cases CRUD API (Create, Read, Update, Delete)"
+-----------------------   stuck_tasks: []
+-----------------------   test_all: false
+-----------------------   test_priority: "high_first"
+-----------------------@@ -197,3 +205,5 @@ test_plan:
+----------------------- agent_communication:
+-----------------------   - agent: "main"
+-----------------------     message: "تم الانتهاء من المراحل 1-3 من خطة التطوير. تم إضافة وظائف التعديل والحذف لـ: الحالات (Cases)، المستخدمين (Users)، وسيارات الإسعاف (Ambulances). جميع التغييرات تتضمن فحص الصلاحيات والتأكيد قبل الحذف. Backend endpoints متاحة للاختبار. يرجى اختبار هذه الوظائف الثلاث الأساسية"
+-----------------------+  - agent: "testing"
+-----------------------+    message: "✅ تم اختبار جميع Backend APIs المطلوبة بنجاح. Cases API: تحديث وحذف الحالات يعمل بشكل صحيح مع فحص الصلاحيات. Users API: تحديث المستخدمين يعمل بشكل صحيح مع جميع الحقول والكلمة المرور الاختيارية. Ambulances API: تحديث سيارات الإسعاف يعمل بشكل صحيح مع جميع الحقول بما في ذلك الحالة. جميع اختبارات الصلاحيات تعمل كما هو متوقع (403 للوصول غير المصرح). Backend جاهز للاستخدام."
+------diff --git a/test_result.md b/test_result.md
+------index 6cc0784..477b8c8 100644
+--------- a/test_result.md
+------+++ b/test_result.md
+------@@ -107,15 +107,18 @@ user_problem_statement: "بناء تطبيق موبايل متكامل لإدا
+------ backend:
+------   - task: "Manager Role Support in Dashboard & Reports"
+------     implemented: true
+-------    working: "NA"
+------+    working: true
+------     file: "/app/backend/server.py"
+------     stuck_count: 0
+------     priority: "high"
+-------    needs_retesting: true
+------+    needs_retesting: false
+------     status_history:
+------       - working: "NA"
+------         agent: "main"
+------         comment: "أضفت دور 'manager' إلى UserRole class. تم تحديث /api/dashboard/stats و /api/reports/* endpoints لتسمح بدور manager بجانب admin و viewer. الآن المدير يستطيع الوصول للإحصائيات والتقارير."
+------+      - working: true
+------+        agent: "testing"
+------+        comment: "✅ تم اختبار دور Manager بنجاح. Dashboard Stats: Manager يمكنه الوصول للإحصائيات، Admin لا يزال يعمل. Reports: Manager يمكنه الوصول لجميع التقارير (daily-checks, trips, maintenance). تم التأكد من أن Driver لا يستطيع الوصول للتقارير (403). تم إصلاح مشكلة تقنية: نقل reports endpoints قبل router inclusion في server.py. جميع اختبارات الصلاحيات تعمل بشكل صحيح."
+------ 
+------   - task: "Cases CRUD API (Create, Read, Update, Delete)"
+------     implemented: true
+------@@ -269,3 +272,5 @@ agent_communication:
+------     message: "✅ تم اختبار جميع Backend APIs المطلوبة بنجاح. Cases API: تحديث وحذف الحالات يعمل بشكل صحيح مع فحص الصلاحيات. Users API: تحديث المستخدمين يعمل بشكل صحيح مع جميع الحقول والكلمة المرور الاختيارية. Ambulances API: تحديث سيارات الإسعاف يعمل بشكل صحيح مع جميع الحقول بما في ذلك الحالة. جميع اختبارات الصلاحيات تعمل كما هو متوقع (403 للوصول غير المصرح). Backend جاهز للاستخدام."
+------   - agent: "main"
+------     message: "تم إصلاح 3 مشاكل حرجة بناءً على تقرير المستخدم: 1) إضافة دور manager إلى Backend (UserRole + endpoints permissions) 2) تحديث Frontend لعرض dashboard للمدير 3) إصلاح logout بإضافة setTimeout وتحسين async/await 4) إضافة وظيفة viewReport الجديدة لعرض بيانات التقارير في Modal قبل التحميل. يرجى اختبار هذه الإصلاحات الأربعة أولاً على Backend."
+------+  - agent: "testing"
+------+    message: "✅ تم اختبار دور Manager بنجاح كاملاً. Dashboard: Manager يمكنه الوصول للإحصائيات، Admin لا يزال يعمل. Reports: Manager يمكنه الوصول لجميع التقارير (daily-checks, trips, maintenance). تم التأكد من أن الأدوار الأخرى (Driver, Case Entry) لا تستطيع الوصول للتقارير (403). تم إصلاح مشكلة تقنية في server.py: نقل reports endpoints قبل router inclusion. جميع اختبارات الصلاحيات تعمل بشكل صحيح. Backend Manager Role Support مكتمل وجاهز."
